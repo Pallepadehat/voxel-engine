@@ -2,7 +2,27 @@
   "name": "@voxel/engine",
   "version": "0.0.0",
   "description": "A small, modular voxel engine for the web, written in TypeScript.",
+  "keywords": [
+    "voxel",
+    "voxel-engine",
+    "webgl2",
+    "game-engine",
+    "typescript",
+    "greedy-meshing",
+    "chunks",
+    "destruction"
+  ],
+  "homepage": "https://github.com/Pallepadehat/voxel-engine#readme",
+  "bugs": {
+    "url": "https://github.com/Pallepadehat/voxel-engine/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pallepadehat/voxel-engine.git",
+    "directory": "packages/engine"
+  },
   "license": "MIT",
+  "author": "Pallepadehat",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -12,7 +32,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "build": "rm -rf dist && bun build ./src/index.ts --outdir dist --target browser --format esm --sourcemap=linked --packages external && tsc -p tsconfig.build.json",

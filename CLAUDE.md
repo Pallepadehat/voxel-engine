@@ -8,3 +8,5 @@ Bun-workspaces monorepo: `packages/engine` (`@voxel/engine`, the reusable librar
 - Dependency direction: core → render → meshing → world. `world/` must never import DOM/WebGL code.
 - No game-specific logic in the engine. Games extend it with `BlockRegistry`, `WorldGenerator` and `System`.
 - Before finishing: `bun run lint && bun run typecheck && bun test`.
+- Units: voxel coordinates are integers; every other position, speed and distance in the public API is in meters. `World.voxelSize` converts (`world.toVoxel(m)`). The target game uses 0.1 m voxels.
+- Performance at small voxel sizes depends on: uniform chunks not allocating (`Chunk.fill`), greedy meshing, and time-budgeted streaming and meshing. Keep these when changing world, meshing or render code.

@@ -1,49 +1,161 @@
+<div align="center">
+
 # voxel-engine
 
-A small, modular voxel engine for the web, written in TypeScript and WebGL2.
+**A small, modular voxel engine for the web, written in TypeScript and WebGL2.**
 
-> 🚧 Early development. The API will change.
+Built for small voxels and big destruction.
 
-## Packages
+[![CI](https://github.com/Pallepadehat/voxel-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Pallepadehat/voxel-engine/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Bun](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=black)
 
-| Path                                   | Description                                 |
-| -------------------------------------- | ------------------------------------------- |
-| [`packages/engine`](packages/engine)   | `@voxel/engine`: the reusable engine        |
-| [`examples/sandbox`](examples/sandbox) | A creative-mode sandbox built on the engine |
+</div>
 
-## Getting started
+> [!WARNING]
+> **Early development.** The API changes often and nothing is published to npm yet.
+> Star or watch the repo to follow along.
 
-Requires [Bun](https://bun.sh) ≥ 1.2.
+## Features
+
+- **Small voxels, big worlds.** Voxel size is configurable (e.g. 10 cm). Everything else uses meters.
+- **Greedy meshing.** Neighbouring faces merge into large quads, so a flat floor of 1,024 faces becomes 1 quad.
+- **Memory-friendly chunks.** Chunks that are all air or all one block don't allocate storage.
+- **Infinite streaming.** Chunks load and unload around the camera, nearest first, within a per-frame time budget.
+- **Raw WebGL2.** No three.js, no magic. One draw call per chunk and readable shaders.
+- **Built to be extended.** Games plug in through three small interfaces and never touch engine internals.
+- **Tested.** World, chunk and meshing logic has no DOM or GPU dependency and runs under `bun test`.
+
+## Quick start
+
+You need [Bun](https://bun.sh) 1.2 or newer and a browser with WebGL2.
 
 ```bash
+git clone https://github.com/Pallepadehat/voxel-engine.git
+cd voxel-engine
 bun install
-bun run dev        # start the sandbox with hot reload
+bun run dev
 ```
 
-## Scripts
+Open the URL it prints and **click the canvas** to look around.
 
-| Command             | What it does                                 |
-| ------------------- | -------------------------------------------- |
-| `bun run dev`       | Runs the sandbox example                     |
-| `bun test`          | Runs the engine's unit tests                 |
-| `bun run typecheck` | Type-checks every package                    |
-| `bun run lint`      | Lints and checks formatting with Biome       |
-| `bun run format`    | Auto-fixes lint and formatting               |
-| `bun run build`     | Builds the engine (`dist/`) and the examples |
+| Key                                                 | Action            |
+| --------------------------------------------------- | ----------------- |
+| Mouse                                               | Look              |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Fly               |
+| <kbd>Space</kbd> / <kbd>C</kbd>                     | Up / down         |
+| <kbd>Shift</kbd>                                    | Fly faster        |
+| <kbd>Esc</kbd>                                      | Release the mouse |
+
+## Using the engine
+
+A game is three things: **blocks**, a **world generator**, and **systems**.
+
+```ts
+import { BlockRegistry, CHUNK_SIZE, type Chunk, Engine, type WorldGenerator } from '@voxel/engine';
+
+// 1. Blocks: register the materials your game uses.
+const blocks = new BlockRegistry();
+const grass = blocks.register({ name: 'grass', color: [0.36, 0.62, 0.26] });
+const glass = blocks.register({ name: 'glass', color: [0.8, 0.9, 1], transparent: true });
+
+// 2. World generator: fill each chunk as it streams in.
+class FlatWorld implements WorldGenerator {
+  generate(chunk: Chunk): void {
+    if (chunk.cy < 0) chunk.fill(grass); // everything below y = 0 is solid
+  }
+}
+
+// 3. Engine: wire it to a canvas.
+const engine = new Engine({
+  canvas: document.querySelector('canvas')!,
+  blocks,
+  generator: new FlatWorld(),
+  voxelSize: 0.1, // 10 cm voxels
+  viewDistance: 48, // meters
+});
+
+// Systems add behaviour: controllers, physics, AI, UI and so on.
+engine.use({
+  name: 'spin',
+  frame: (dt, { camera }) => {
+    camera.yaw += dt * 0.2;
+  },
+});
+
+engine.camera.position.set([0, 2, 0]); // meters
+engine.start();
+```
+
+See [`examples/sandbox`](examples/sandbox) for a complete example with noise terrain and a fly camera.
+
+### Extension points
+
+| Interface        | Purpose                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `BlockRegistry`  | Defines block types: name, color, solid, transparent                                  |
+| `WorldGenerator` | `generate(chunk)` fills a new chunk with blocks                                       |
+| `System`         | Hooks into the loop: `init`, `update` (fixed 60 Hz), `frame` (every frame), `dispose` |
+
+### Units
+
+Voxel coordinates are integers. **Every other position, speed and distance is in meters.**
+Use `world.toVoxel(meters)` to convert.
 
 ## Architecture
 
 ```
-core → render → meshing → world
+packages/engine/src
+├── core/        Engine, fixed-timestep GameLoop, typed EventBus, System
+├── world/       BlockRegistry, Chunk, World, ChunkStreamer, coordinates
+├── generation/  WorldGenerator interface
+├── meshing/     Greedy mesher: chunk → triangles
+├── render/      WebGL2 renderer, camera, shaders
+├── input/       Keyboard, mouse and pointer lock
+└── math/        Seeded random
 ```
 
-- **world**: blocks, chunks and the world. Pure data with no DOM or GPU, so it's fully unit-testable.
-- **meshing**: turns chunks into triangle meshes.
-- **render**: WebGL2 renderer, camera and shaders.
-- **core**: `Engine`, the fixed-timestep loop, events and the `System` plugin interface.
+Dependencies point one way: **core → render → meshing → world**.
+`world/` never touches the DOM or GPU, which keeps it fast to test and possible to run in a worker or on a server later.
 
-Games plug in through three extension points: a `BlockRegistry`, a `WorldGenerator`, and `System`s.
+## Repository layout
+
+| Path                                   | Description                          |
+| -------------------------------------- | ------------------------------------ |
+| [`packages/engine`](packages/engine)   | `@voxel/engine`, the reusable engine |
+| [`examples/sandbox`](examples/sandbox) | Fly around streamed noise terrain    |
+
+## Scripts
+
+| Command             | What it does                                                  |
+| ------------------- | ------------------------------------------------------------- |
+| `bun run dev`       | Runs the sandbox with hot reload                              |
+| `bun test`          | Runs the unit tests                                           |
+| `bun run typecheck` | Type-checks every package                                     |
+| `bun run lint`      | Lints and checks formatting with [Biome](https://biomejs.dev) |
+| `bun run format`    | Auto-fixes lint and formatting                                |
+| `bun run build`     | Builds the engine (`dist/`) and the examples                  |
+
+## Roadmap
+
+- [x] Chunked world with streaming
+- [x] Greedy meshing, uniform-chunk compression
+- [x] Configurable voxel size (meters as the unit)
+- [ ] Voxel raycasting and block editing
+- [ ] Web workers for generation and meshing
+- [ ] First-person player with collision
+- [ ] Materials with health and destruction
+- [ ] Debris particles and physics
+- [ ] Structural integrity: unsupported parts collapse
+- [ ] Textures, ambient occlusion and lighting
+- [ ] Saving and loading worlds
+- [ ] Multiplayer
+
+## Contributing
+
+Contributions are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © Pallepadehat
