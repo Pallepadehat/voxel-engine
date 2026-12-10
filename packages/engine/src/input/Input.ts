@@ -3,6 +3,11 @@ export class Input {
   /** Mouse movement since the last frame (only while the pointer is locked). */
   mouseDX = 0;
   mouseDY = 0;
+  /**
+   * Mouse wheel notches since the last fixed update: positive = scrolled down, negative = up.
+   * Only counted while the pointer is locked or over the element.
+   */
+  wheel = 0;
 
   private readonly element: HTMLElement;
   private readonly held = new Set<string>();
@@ -52,6 +57,14 @@ export class Input {
       { signal },
     );
     window.addEventListener('mouseup', (e) => this.buttonsHeld.delete(e.button), { signal });
+    document.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.pointerLocked && e.target !== element) return;
+        if (e.deltaY !== 0) this.wheel += Math.sign(e.deltaY);
+      },
+      { signal, passive: true },
+    );
     element.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
   }
 
@@ -88,6 +101,7 @@ export class Input {
   endUpdate(): void {
     this.pressed.clear();
     this.buttonsPressed.clear();
+    this.wheel = 0;
   }
 
   /** @internal Called by the engine after each rendered frame. */

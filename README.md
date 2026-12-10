@@ -111,7 +111,8 @@ packages/engine/src
 ├── core/        Engine, fixed-timestep GameLoop, typed EventBus, System
 ├── world/       BlockRegistry, Chunk, World, ChunkStreamer, coordinates
 ├── generation/  WorldGenerator interface
-├── meshing/     Greedy mesher: chunk → triangles
+├── meshing/     Greedy mesher (chunks) and model mesher
+├── models/      VoxelModel and ModelInstance: props, pickups, held items
 ├── physics/     Swept box collision, character movement
 ├── particles/   Debris particle simulation
 ├── render/      WebGL2 renderer, camera, shaders
@@ -150,6 +151,7 @@ Dependencies point one way: **core → render → meshing → world**.
 - [x] Collision with step-up for characters
 - [ ] Materials with health and destruction
 - [x] Debris particles
+- [x] Voxel models for props and first-person items
 - [ ] Rigid-body voxel physics for falling chunks
 - [ ] Structural integrity: unsupported parts collapse
 - [ ] Textures, ambient occlusion and lighting

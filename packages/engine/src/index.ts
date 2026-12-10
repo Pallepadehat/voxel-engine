@@ -9,6 +9,9 @@ export { Input } from './input/Input';
 export { mulberry32 } from './math/random';
 export { meshChunk } from './meshing/greedyMesher';
 export type { MeshData } from './meshing/MeshData';
+export { meshVoxelModel } from './meshing/modelMesher';
+export { ModelInstance, type ModelLayer } from './models/ModelInstance';
+export { VoxelModel, type VoxelModelOptions } from './models/VoxelModel';
 export { type ParticleSpawn, ParticleSystem } from './particles/ParticleSystem';
 export {
   type Box,
@@ -21,6 +24,7 @@ export {
 } from './physics/collision';
 export { Camera } from './render/Camera';
 export type { Fog } from './render/Fog';
+export { ModelRenderer } from './render/ModelRenderer';
 export { type Color, Renderer, type RendererOptions } from './render/Renderer';
 export {
   AIR,

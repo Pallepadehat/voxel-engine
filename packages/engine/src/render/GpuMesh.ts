@@ -1,29 +1,19 @@
 import { type MeshData, VERTEX_FLOATS } from '../meshing/MeshData';
-import type { Chunk } from '../world/Chunk';
-import { CHUNK_SIZE } from '../world/coords';
 import { ensure } from './glUtils';
 
 const FLOAT_BYTES = Float32Array.BYTES_PER_ELEMENT;
 const STRIDE = VERTEX_FLOATS * FLOAT_BYTES;
 
-/** GPU-side buffers for one chunk. */
-export class ChunkMesh {
-  /** World-space position of the chunk's (0, 0, 0) corner. */
-  readonly origin: Float32Array;
-
+/** GPU buffers for one mesh in the standard vertex layout: position (3) + color (3). */
+export class GpuMesh {
   private readonly gl: WebGL2RenderingContext;
   private readonly vao: WebGLVertexArrayObject;
   private readonly vertexBuffer: WebGLBuffer;
   private readonly indexBuffer: WebGLBuffer;
   private indexCount = 0;
 
-  constructor(gl: WebGL2RenderingContext, chunk: Chunk) {
+  constructor(gl: WebGL2RenderingContext, data?: MeshData) {
     this.gl = gl;
-    this.origin = new Float32Array([
-      chunk.cx * CHUNK_SIZE,
-      chunk.cy * CHUNK_SIZE,
-      chunk.cz * CHUNK_SIZE,
-    ]);
     this.vao = ensure(gl.createVertexArray(), 'vertex array');
     this.vertexBuffer = ensure(gl.createBuffer(), 'vertex buffer');
     this.indexBuffer = ensure(gl.createBuffer(), 'index buffer');
@@ -36,6 +26,8 @@ export class ChunkMesh {
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 3 * FLOAT_BYTES);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer); // remembered by the VAO
     gl.bindVertexArray(null);
+
+    if (data) this.upload(data);
   }
 
   upload({ vertices, indices }: MeshData): void {

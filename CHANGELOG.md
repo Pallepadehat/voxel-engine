@@ -21,7 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Mouse buttons in `Input` (`isMouseDown`, `wasMousePressed`).
 - Chunks touched by block edits are remeshed immediately, ahead of streaming work.
 - `System.frame` receives the interpolation `alpha` for smooth movement at any refresh rate.
+- `VoxelModel` and `ModelInstance`: small voxel objects outside the world grid (props, pickups, held items), with their own voxel size and pivot.
+- `ModelRenderer` (`renderer.models`): draws model instances on a `world` layer, or a `view` layer that follows the camera and draws on top, for first-person tools.
+- `meshVoxelModel`: culled-face mesher for models, with per-voxel shade variation.
+- Mouse wheel in `Input` (`input.wheel`).
 
 ### Changed
 
+- `ChunkMesh` is now the generic `GpuMesh`, shared by chunks and models.
 - `Renderer` takes the `ParticleSystem`; fog settings moved to `renderer.fog` and are shared by all renderers.

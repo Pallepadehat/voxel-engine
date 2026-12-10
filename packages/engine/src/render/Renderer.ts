@@ -2,6 +2,7 @@ import type { ParticleSystem } from '../particles/ParticleSystem';
 import type { World } from '../world/World';
 import type { Camera } from './Camera';
 import type { Fog } from './Fog';
+import { ModelRenderer } from './ModelRenderer';
 import { ParticleRenderer } from './ParticleRenderer';
 import { WorldRenderer } from './WorldRenderer';
 
@@ -17,6 +18,8 @@ export class Renderer {
   readonly fog: Fog = { color: new Float32Array(3), start: 100, end: 200 };
   readonly worldRenderer: WorldRenderer;
   readonly particleRenderer: ParticleRenderer;
+  /** Voxel models: props, pickups, held items. Add `ModelInstance`s here to draw them. */
+  readonly models: ModelRenderer;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly particles: ParticleSystem;
@@ -41,6 +44,7 @@ export class Renderer {
 
     this.worldRenderer = new WorldRenderer(gl, world, this.fog);
     this.particleRenderer = new ParticleRenderer(gl, particles.capacity);
+    this.models = new ModelRenderer(gl);
     this.setSkyColor(options.skyColor ?? [0.53, 0.75, 0.95]);
   }
 
@@ -55,11 +59,16 @@ export class Renderer {
     this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
     this.worldRenderer.draw(camera);
     this.particleRenderer.draw(camera, this.particles, this.fog);
+    this.models.draw(camera, this.fog, 'world');
+    // View-layer models (held items) draw on top of everything else.
+    this.gl.clear(this.gl.DEPTH_BUFFER_BIT);
+    this.models.draw(camera, this.fog, 'view');
   }
 
   dispose(): void {
     this.worldRenderer.dispose();
     this.particleRenderer.dispose();
+    this.models.dispose();
   }
 
   private resizeToDisplay(camera: Camera): void {

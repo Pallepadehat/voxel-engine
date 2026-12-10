@@ -1,13 +1,26 @@
 import { meshChunk } from '../meshing/greedyMesher';
 import { AIR } from '../world/BlockRegistry';
 import type { Chunk } from '../world/Chunk';
-import { CHUNK_MASK, type ChunkKey, chunkKey, toChunkCoord, toLocalCoord } from '../world/coords';
+import {
+  CHUNK_MASK,
+  CHUNK_SIZE,
+  type ChunkKey,
+  chunkKey,
+  toChunkCoord,
+  toLocalCoord,
+} from '../world/coords';
 import type { World } from '../world/World';
 import type { Camera } from './Camera';
-import { ChunkMesh } from './ChunkMesh';
 import type { Fog } from './Fog';
+import { GpuMesh } from './GpuMesh';
 import { Shader } from './Shader';
 import { VOXEL_FRAGMENT, VOXEL_VERTEX } from './shaders/voxel';
+
+interface ChunkGpuMesh {
+  readonly gpu: GpuMesh;
+  /** Chunk origin, in voxels. */
+  readonly origin: Float32Array;
+}
 
 /** Keeps GPU meshes in sync with the world and draws them. */
 export class WorldRenderer {
@@ -20,7 +33,7 @@ export class WorldRenderer {
   private readonly world: World;
   private readonly fog: Fog;
   private readonly shader: Shader;
-  private readonly meshes = new Map<ChunkKey, ChunkMesh>();
+  private readonly meshes = new Map<ChunkKey, ChunkGpuMesh>();
   /** Chunks touched by block edits. Rebuilt first, outside the budget, so edits show instantly. */
   private readonly edited = new Set<ChunkKey>();
   private readonly unsubscribers: (() => void)[];
@@ -55,7 +68,7 @@ export class WorldRenderer {
 
     for (const mesh of this.meshes.values()) {
       shader.setVec3('u_chunkOrigin', mesh.origin);
-      mesh.draw();
+      mesh.gpu.draw();
     }
   }
 
@@ -117,14 +130,21 @@ export class WorldRenderer {
     let mesh = this.meshes.get(chunk.key);
     if (!mesh) {
       if (data.indices.length === 0) return; // fully buried: nothing to draw
-      mesh = new ChunkMesh(this.gl, chunk);
+      mesh = {
+        gpu: new GpuMesh(this.gl),
+        origin: new Float32Array([
+          chunk.cx * CHUNK_SIZE,
+          chunk.cy * CHUNK_SIZE,
+          chunk.cz * CHUNK_SIZE,
+        ]),
+      };
       this.meshes.set(chunk.key, mesh);
     }
-    mesh.upload(data);
+    mesh.gpu.upload(data);
   }
 
   private disposeMesh(key: ChunkKey): void {
-    this.meshes.get(key)?.dispose();
+    this.meshes.get(key)?.gpu.dispose();
     this.meshes.delete(key);
   }
 }
