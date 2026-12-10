@@ -10,3 +10,4 @@ Bun-workspaces monorepo: `packages/engine` (`@voxel/engine`, the reusable librar
 - Before finishing: `bun run lint && bun run typecheck && bun test`.
 - Units: voxel coordinates are integers; every other position, speed and distance in the public API is in meters. `World.voxelSize` converts (`world.toVoxel(m)`). The target game uses 0.1 m voxels.
 - Performance at small voxel sizes depends on: uniform chunks not allocating (`Chunk.fill`), greedy meshing, and time-budgeted streaming and meshing. Keep these when changing world, meshing or render code.
+- `games/*` is git-ignored (private games; each can be its own nested git repo). Games are workspace packages and import `@voxel/engine` from source.

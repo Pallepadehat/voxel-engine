@@ -4,3 +4,7 @@ dist/
 .DS_Store
 *.log
 .env*
+
+# Games built on the engine live here locally and are not part of this repo.
+games/*
+!games/README.md
