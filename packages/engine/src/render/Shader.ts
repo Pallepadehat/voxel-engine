@@ -31,6 +31,14 @@ export class Shader {
     this.gl.uniform1f(this.location(name), value);
   }
 
+  setVec3Values(name: string, x: number, y: number, z: number): void {
+    this.gl.uniform3f(this.location(name), x, y, z);
+  }
+
+  setInt(name: string, value: number): void {
+    this.gl.uniform1i(this.location(name), value);
+  }
+
   setVec2(name: string, x: number, y: number): void {
     this.gl.uniform2f(this.location(name), x, y);
   }

@@ -1,6 +1,7 @@
 import type { WorldGenerator } from '../generation/WorldGenerator';
 import { Input } from '../input/Input';
 import { ParticleSystem } from '../particles/ParticleSystem';
+import { VoxelBodies } from '../physics/VoxelBodies';
 import { Camera } from '../render/Camera';
 import { Renderer, type RendererOptions } from '../render/Renderer';
 import type { BlockRegistry } from '../world/BlockRegistry';
@@ -35,6 +36,8 @@ export class Engine {
   readonly camera = new Camera();
   readonly input: Input;
   readonly particles: ParticleSystem;
+  /** Falling pieces of the world. Detach groups found by `findDetachedGroups`. */
+  readonly bodies: VoxelBodies;
   readonly renderer: Renderer;
 
   private readonly streamer: ChunkStreamer;
@@ -53,6 +56,9 @@ export class Engine {
     this.input = new Input(options.canvas);
     this.particles = new ParticleSystem(options.maxParticles ?? 4000);
     this.renderer = new Renderer(options.canvas, this.world, this.particles, options);
+    this.bodies = new VoxelBodies(this.world);
+    this.bodies.events.on('spawned', (body) => this.renderer.models.add(body.instance));
+    this.bodies.events.on('removed', (body) => this.renderer.models.remove(body.instance));
     this.streamer = new ChunkStreamer(this.world, options.generator, {
       radius: Math.ceil(viewDistance / chunkMeters),
       verticalRadius: Math.ceil(verticalViewDistance / chunkMeters),
@@ -93,6 +99,7 @@ export class Engine {
   private update(dt: number): void {
     for (const system of this.systems) system.update?.(dt, this);
     this.streamer.update(this.camera.position);
+    this.bodies.update(dt);
     this.particles.update(dt, this.world);
     this.input.endUpdate();
   }

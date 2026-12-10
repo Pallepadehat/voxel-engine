@@ -2,18 +2,29 @@ import { AIR, type BlockId } from '../world/BlockRegistry';
 import type { Chunk } from '../world/Chunk';
 import { CHUNK_SIZE } from '../world/coords';
 import type { World } from '../world/World';
-import { FACE_DIRECTIONS, faceCorners } from './faces';
+import {
+  AO_CURVE,
+  aoLevel,
+  FACE_DIRECTIONS,
+  faceCorners,
+  packFaceAo,
+  pushQuadIndices,
+} from './faces';
 import { type MeshData, VERTEX_FLOATS } from './MeshData';
 
 const S = CHUNK_SIZE;
 
-/** Scratch buffer: the block whose face is visible at each (u, v) cell of the current slice. */
+/** Scratch buffers: the block whose face is visible at each (u, v) cell of the current slice… */
 const mask = new Uint16Array(S * S);
+/** …and the ambient occlusion of its four corners. Only faces with equal AO merge. */
+const aoMask = new Uint8Array(S * S);
 
 /**
  * Greedy meshing: walks the chunk one slice at a time per face direction, and merges
- * neighbouring visible faces of the same block into the largest rectangles it can.
- * A flat 32×32 floor becomes 1 quad instead of 1024.
+ * neighbouring visible faces of the same block (and the same corner shading) into the
+ * largest rectangles it can. A flat 32×32 floor becomes 1 quad instead of 1024.
+ *
+ * Every vertex also gets ambient occlusion: corners next to solid blocks are darker.
  *
  * Vertex positions are chunk-local voxel units; the shader adds the chunk origin and scales.
  */
@@ -38,14 +49,24 @@ export function meshChunk(chunk: Chunk, world: World): MeshData {
   // so only its outermost layer can show anything.
   const onlyOuterLayer = uniform !== undefined && blocks.isOpaque(uniform);
   const p = [0, 0, 0];
+  const q = [0, 0, 0];
+  const cornerAo = [0, 0, 0, 0];
 
-  for (const { axis, sign, shade } of FACE_DIRECTIONS) {
+  for (const { axis, sign } of FACE_DIRECTIONS) {
     const u = (axis + 1) % 3;
     const v = (axis + 2) % 3;
     const outer = sign > 0 ? S - 1 : 0;
     const first = onlyOuterLayer ? outer : 0;
     const last = onlyOuterLayer ? outer : S - 1;
     const corners = faceCorners(sign);
+
+    // Is the cell at (du, dv) around the current face, in the layer in front of it, opaque?
+    const occluded = (du: number, dv: number): boolean => {
+      q[axis] = p[axis];
+      q[u] = p[u] + du;
+      q[v] = p[v] + dv;
+      return blocks.isOpaque(sample(q[0], q[1], q[2]));
+    };
 
     for (let slice = first; slice <= last; slice++) {
       // 1. Find every visible face in this slice.
@@ -57,14 +78,19 @@ export function meshChunk(chunk: Chunk, world: World): MeshData {
           p[v] = j;
           const id = chunk.get(p[0], p[1], p[2]);
           let face: BlockId = AIR;
+          let ao = 0;
           if (id !== AIR) {
             p[axis] = slice + sign;
             const neighbour = sample(p[0], p[1], p[2]);
             // Hidden behind an opaque block, or touching the same block (e.g. water next to water).
-            if (neighbour !== id && !blocks.isOpaque(neighbour)) face = id;
+            if (neighbour !== id && !blocks.isOpaque(neighbour)) {
+              face = id;
+              ao = packFaceAo(occluded);
+              anyVisible = true;
+            }
           }
           mask[i + j * S] = face;
-          if (face !== AIR) anyVisible = true;
+          aoMask[i + j * S] = ao;
         }
       }
       if (!anyVisible) continue;
@@ -72,26 +98,32 @@ export function meshChunk(chunk: Chunk, world: World): MeshData {
       // 2. Merge them into rectangles: grow right as far as possible, then down row by row.
       for (let j = 0; j < S; j++) {
         for (let i = 0; i < S; ) {
-          const id = mask[i + j * S];
+          const cell = i + j * S;
+          const id = mask[cell];
           if (id === AIR) {
             i++;
             continue;
           }
+          const ao = aoMask[cell];
 
           let width = 1;
-          while (i + width < S && mask[i + width + j * S] === id) width++;
+          while (i + width < S && mask[cell + width] === id && aoMask[cell + width] === ao) {
+            width++;
+          }
           let height = 1;
-          while (j + height < S && rowIsFilled(i, j + height, width, id)) height++;
+          while (j + height < S && rowMatches(i, j + height, width, id, ao)) height++;
 
           const [r, g, b] = blocks.get(id).color;
           const base = vertices.length / VERTEX_FLOATS;
           p[axis] = sign > 0 ? slice + 1 : slice;
-          for (const [du, dv] of corners) {
+          for (let k = 0; k < 4; k++) {
+            const [du, dv] = corners[k];
             p[u] = i + du * width;
             p[v] = j + dv * height;
-            vertices.push(p[0], p[1], p[2], r * shade, g * shade, b * shade);
+            cornerAo[k] = aoLevel(ao, du, dv);
+            vertices.push(p[0], p[1], p[2], r, g, b, AO_CURVE[cornerAo[k]]);
           }
-          indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          pushQuadIndices(indices, base, cornerAo);
 
           for (let row = j; row < j + height; row++) {
             mask.fill(AIR, i + row * S, i + width + row * S);
@@ -105,10 +137,10 @@ export function meshChunk(chunk: Chunk, world: World): MeshData {
   return toMeshData(vertices, indices);
 }
 
-function rowIsFilled(start: number, row: number, width: number, id: BlockId): boolean {
+function rowMatches(start: number, row: number, width: number, id: BlockId, ao: number): boolean {
   const offset = row * S + start;
   for (let k = 0; k < width; k++) {
-    if (mask[offset + k] !== id) return false;
+    if (mask[offset + k] !== id || aoMask[offset + k] !== ao) return false;
   }
   return true;
 }

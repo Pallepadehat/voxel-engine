@@ -1,8 +1,8 @@
 import { FACE_DIRECTIONS, faceCorners } from '../meshing/faces';
 import type { ParticleSystem } from '../particles/ParticleSystem';
 import type { Camera } from './Camera';
-import type { Fog } from './Fog';
 import { ensure } from './glUtils';
+import type { LightingUniforms } from './LightingUniforms';
 import { Shader } from './Shader';
 import { PARTICLE_FRAGMENT, PARTICLE_VERTEX } from './shaders/particle';
 
@@ -40,9 +40,9 @@ export class ParticleRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cubeBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, cube.vertices, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); // a_corner
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 4 * FLOAT_BYTES, 0);
-    gl.enableVertexAttribArray(1); // a_shade
-    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 4 * FLOAT_BYTES, 3 * FLOAT_BYTES);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 6 * FLOAT_BYTES, 0);
+    gl.enableVertexAttribArray(1); // a_normal
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 6 * FLOAT_BYTES, 3 * FLOAT_BYTES);
 
     const stride = INSTANCE_FLOATS * FLOAT_BYTES;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
@@ -60,7 +60,7 @@ export class ParticleRenderer {
     gl.bindVertexArray(null);
   }
 
-  draw(camera: Camera, particles: ParticleSystem, fog: Fog): void {
+  draw(camera: Camera, particles: ParticleSystem, lighting: LightingUniforms): void {
     const count = Math.min(particles.count, particles.capacity);
     if (count === 0) return;
 
@@ -85,8 +85,7 @@ export class ParticleRenderer {
     shader.use();
     shader.setMat4('u_viewProjection', camera.viewProjection);
     shader.setVec3('u_cameraPosition', camera.position);
-    shader.setVec3('u_fogColor', fog.color);
-    shader.setVec2('u_fogRange', fog.start, fog.end);
+    lighting.apply(shader);
 
     gl.bindVertexArray(this.vao);
     gl.drawElementsInstanced(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_SHORT, 0, count);
@@ -102,21 +101,23 @@ export class ParticleRenderer {
   }
 }
 
-/** A unit cube centred on the origin: position (3) + shade (1) per vertex. */
+/** A unit cube centred on the origin: position (3) + normal (3) per vertex. */
 function buildCube(): { vertices: Float32Array; indices: Uint16Array } {
   const vertices: number[] = [];
   const indices: number[] = [];
   const p = [0, 0, 0];
 
-  for (const { axis, sign, shade } of FACE_DIRECTIONS) {
+  for (const { axis, sign } of FACE_DIRECTIONS) {
     const u = (axis + 1) % 3;
     const v = (axis + 2) % 3;
-    const base = vertices.length / 4;
+    const base = vertices.length / 6;
+    const normal = [0, 0, 0];
+    normal[axis] = sign;
     for (const [du, dv] of faceCorners(sign)) {
       p[axis] = sign * 0.5;
       p[u] = du - 0.5;
       p[v] = dv - 0.5;
-      vertices.push(p[0], p[1], p[2], shade);
+      vertices.push(p[0], p[1], p[2], normal[0], normal[1], normal[2]);
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }

@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Lighting: a sun with soft shadow-mapped shadows, sky and ground ambient light, and filmic (ACES) tone mapping, configured through `renderer.lighting` (`Lighting`).
+- Per-vertex ambient occlusion in the greedy mesher and the model mesher. Faces only merge when their corner shading matches.
+- Procedural sky (`SkyRenderer`): gradient, sun disc and glow, and drifting clouds. Fog fades into its horizon.
+- `findDetachedGroups`: after voxels are removed, finds the pieces no longer connected to an anchor (e.g. the ground).
+- `VoxelBodies` (`engine.bodies`): detached pieces fall as bodies, land voxel-exactly, and settle back into the world (optionally dropping cells, e.g. to shatter them).
+- Particles: `gravityScale` and `drag` per particle (smoke rises, fire floats), and colors above 1 glow unlit.
+- `ModelRenderer.remove` frees a model's mesh when its last instance is removed.
 - Chunked voxel world with `BlockRegistry`, `Chunk` and `World`, plus typed world events.
 - `ChunkStreamer`: loads and unloads chunks around the camera, nearest first, within a time budget.
 - Greedy mesher that merges neighbouring faces into large quads.
@@ -28,5 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Vertex format is now position (3) + color (3) + ambient occlusion (1).
+- `FaceDirection` no longer has a fake `shade`; real lighting replaces it.
+- `RendererOptions.skyColor` sets the horizon (and fog) color; the zenith is derived from it.
 - `ChunkMesh` is now the generic `GpuMesh`, shared by chunks and models.
 - `Renderer` takes the `ParticleSystem`; fog settings moved to `renderer.fog` and are shared by all renderers.

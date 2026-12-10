@@ -11,15 +11,18 @@ import {
 } from '../world/coords';
 import type { World } from '../world/World';
 import type { Camera } from './Camera';
-import type { Fog } from './Fog';
 import { GpuMesh } from './GpuMesh';
+import type { LightingUniforms } from './LightingUniforms';
 import { Shader } from './Shader';
+import type { ShadowMap } from './ShadowMap';
 import { VOXEL_FRAGMENT, VOXEL_VERTEX } from './shaders/voxel';
 
 interface ChunkGpuMesh {
   readonly gpu: GpuMesh;
   /** Chunk origin, in voxels. */
   readonly origin: Float32Array;
+  /** Chunk → world transform (meters), for the shadow pass. */
+  readonly model: Float32Array;
 }
 
 /** Keeps GPU meshes in sync with the world and draws them. */
@@ -31,17 +34,15 @@ export class WorldRenderer {
 
   private readonly gl: WebGL2RenderingContext;
   private readonly world: World;
-  private readonly fog: Fog;
   private readonly shader: Shader;
   private readonly meshes = new Map<ChunkKey, ChunkGpuMesh>();
   /** Chunks touched by block edits. Rebuilt first, outside the budget, so edits show instantly. */
   private readonly edited = new Set<ChunkKey>();
   private readonly unsubscribers: (() => void)[];
 
-  constructor(gl: WebGL2RenderingContext, world: World, fog: Fog) {
+  constructor(gl: WebGL2RenderingContext, world: World) {
     this.gl = gl;
     this.world = world;
-    this.fog = fog;
     this.shader = new Shader(gl, VOXEL_VERTEX, VOXEL_FRAGMENT);
     this.unsubscribers = [
       world.events.on('chunkRemoved', (chunk) => this.disposeMesh(chunk.key)),
@@ -53,18 +54,35 @@ export class WorldRenderer {
     return this.meshes.size;
   }
 
-  draw(camera: Camera): void {
+  /** Rebuilds meshes for changed chunks. Call once per frame, before drawing. */
+  update(): void {
     this.rebuildEditedMeshes();
     this.rebuildStreamedMeshes();
+  }
 
-    const { shader, fog } = this;
+  /** Draws chunks that can cast a shadow into the shadow map's area. */
+  drawShadows(shadowMap: ShadowMap): void {
+    const size = this.world.voxelSize;
+    const half = (CHUNK_SIZE * size) / 2;
+    const radius = half * Math.sqrt(3); // half the cube diagonal
+    for (const mesh of this.meshes.values()) {
+      const cx = mesh.origin[0] * size + half;
+      const cy = mesh.origin[1] * size + half;
+      const cz = mesh.origin[2] * size + half;
+      if (!shadowMap.mayCast(cx, cy, cz, radius)) continue;
+      shadowMap.shader.setMat4('u_model', mesh.model);
+      mesh.gpu.draw();
+    }
+  }
+
+  draw(camera: Camera, lighting: LightingUniforms): void {
+    const { shader } = this;
     shader.use();
     shader.setMat4('u_viewProjection', camera.viewProjection);
     shader.setVec3('u_cameraPosition', camera.position);
     shader.setFloat('u_voxelSize', this.world.voxelSize);
     shader.setFloat('u_colorVariation', this.colorVariation);
-    shader.setVec3('u_fogColor', fog.color);
-    shader.setVec2('u_fogRange', fog.start, fog.end);
+    lighting.apply(shader);
 
     for (const mesh of this.meshes.values()) {
       shader.setVec3('u_chunkOrigin', mesh.origin);
@@ -130,12 +148,19 @@ export class WorldRenderer {
     let mesh = this.meshes.get(chunk.key);
     if (!mesh) {
       if (data.indices.length === 0) return; // fully buried: nothing to draw
+      const size = this.world.voxelSize;
+      const x = chunk.cx * CHUNK_SIZE;
+      const y = chunk.cy * CHUNK_SIZE;
+      const z = chunk.cz * CHUNK_SIZE;
       mesh = {
         gpu: new GpuMesh(this.gl),
-        origin: new Float32Array([
-          chunk.cx * CHUNK_SIZE,
-          chunk.cy * CHUNK_SIZE,
-          chunk.cz * CHUNK_SIZE,
+        origin: new Float32Array([x, y, z]),
+        // biome-ignore format: matrix
+        model: new Float32Array([
+          size, 0, 0, 0,
+          0, size, 0, 0,
+          0, 0, size, 0,
+          x * size, y * size, z * size, 1,
         ]),
       };
       this.meshes.set(chunk.key, mesh);

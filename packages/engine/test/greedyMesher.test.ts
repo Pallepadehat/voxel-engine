@@ -69,3 +69,30 @@ describe('meshChunk (greedy)', () => {
     expect(meshChunk(chunk, world).indices.length).toBe(0);
   });
 });
+
+describe('meshChunk ambient occlusion', () => {
+  const aoValues = (vertices: Float32Array) => {
+    const values = new Set<number>();
+    for (let i = VERTEX_FLOATS - 1; i < vertices.length; i += VERTEX_FLOATS)
+      values.add(vertices[i]);
+    return values;
+  };
+
+  it('leaves open faces fully lit', () => {
+    const { world, chunk, stone } = setup();
+    chunk.set(1, 1, 1, stone);
+    expect([...aoValues(meshChunk(chunk, world).vertices)]).toEqual([1]);
+  });
+
+  it('darkens the floor around a block and splits the floor quad there', () => {
+    const { world, chunk, stone, wood } = setup();
+    for (let z = 0; z < 8; z++) {
+      for (let x = 0; x < 8; x++) chunk.set(x, 0, z, stone);
+    }
+    chunk.set(4, 1, 4, wood);
+    const mesh = meshChunk(chunk, world);
+    expect(Math.min(...aoValues(mesh.vertices))).toBeLessThan(1);
+    // Without AO the floor top is 1 quad; the darkened ring around the block splits it.
+    expect(quadCount(mesh.indices)).toBeGreaterThan(5 + 1 + 5);
+  });
+});

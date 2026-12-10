@@ -22,8 +22,20 @@ export {
   moveCharacter,
   sweepAxis,
 } from './physics/collision';
+export {
+  type DetachedGroup,
+  findDetachedGroups,
+  type SupportOptions,
+} from './physics/connectivity';
+export {
+  type SettleFilter,
+  VoxelBodies,
+  type VoxelBody,
+  type VoxelBodyEvents,
+} from './physics/VoxelBodies';
 export { Camera } from './render/Camera';
 export type { Fog } from './render/Fog';
+export { Lighting } from './render/Lighting';
 export { ModelRenderer } from './render/ModelRenderer';
 export { type Color, Renderer, type RendererOptions } from './render/Renderer';
 export {

@@ -5,12 +5,16 @@ export interface ParticleSpawn {
   position: ArrayLike<number>;
   /** Meters per second. */
   velocity: ArrayLike<number>;
-  /** RGB in 0..1. */
+  /** RGB in 0..1. Values above 1 glow (unlit): fire, sparks, flashes. */
   color: ArrayLike<number>;
   /** Cube edge length, in meters. */
   size: number;
   /** Seconds until it disappears. */
   life: number;
+  /** Multiplies gravity: 0 floats, negative rises (smoke, embers). Default 1. */
+  gravityScale?: number;
+  /** Fraction of velocity lost per second, 0..1. Default 0. */
+  drag?: number;
 }
 
 /**
@@ -32,6 +36,8 @@ export class ParticleSystem {
   readonly colors: Float32Array;
   readonly sizes: Float32Array;
   readonly lives: Float32Array;
+  readonly gravityScales: Float32Array;
+  readonly drags: Float32Array;
 
   private live = 0;
   /** When full, new particles replace old ones in round-robin order. */
@@ -44,6 +50,8 @@ export class ParticleSystem {
     this.colors = new Float32Array(capacity * 3);
     this.sizes = new Float32Array(capacity);
     this.lives = new Float32Array(capacity);
+    this.gravityScales = new Float32Array(capacity);
+    this.drags = new Float32Array(capacity);
   }
 
   /** Number of live particles. */
@@ -67,6 +75,8 @@ export class ParticleSystem {
     }
     this.sizes[i] = particle.size;
     this.lives[i] = particle.life;
+    this.gravityScales[i] = particle.gravityScale ?? 1;
+    this.drags[i] = particle.drag ?? 0;
   }
 
   clear(): void {
@@ -93,7 +103,14 @@ export class ParticleSystem {
     const p = i * 3;
     const pos = this.positions;
     const vel = this.velocities;
-    vel[p + 1] += this.gravity * dt;
+    vel[p + 1] += this.gravity * this.gravityScales[i] * dt;
+    const drag = this.drags[i];
+    if (drag > 0) {
+      const keep = Math.max(0, 1 - drag * dt);
+      vel[p] *= keep;
+      vel[p + 1] *= keep;
+      vel[p + 2] *= keep;
+    }
 
     for (let axis = 0; axis < 3; axis++) {
       const next = pos[p + axis] + vel[p + axis] * dt;
@@ -126,5 +143,7 @@ export class ParticleSystem {
     this.colors.copyWithin(to * 3, from * 3, from * 3 + 3);
     this.sizes[to] = this.sizes[from];
     this.lives[to] = this.lives[from];
+    this.gravityScales[to] = this.gravityScales[from];
+    this.drags[to] = this.drags[from];
   }
 }

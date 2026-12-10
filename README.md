@@ -24,8 +24,10 @@ Built for small voxels and big destruction.
 - **Memory-friendly chunks.** Chunks that are all air or all one block don't allocate storage.
 - **Infinite streaming.** Chunks load and unload around the camera, nearest first, within a per-frame time budget.
 - **Raw WebGL2.** No three.js, no magic. One draw call per chunk and readable shaders.
+- **Good-looking by default.** Sun with soft shadow-mapped shadows, per-vertex ambient occlusion, a procedural sky with clouds, and filmic tone mapping. Tweak it all through `renderer.lighting`.
+- **Structural collapse.** `findDetachedGroups` finds pieces that lost their support; `engine.bodies` drops them and settles them back into the grid.
 - **Built to be extended.** Games plug in through three small interfaces and never touch engine internals.
-- **Gameplay building blocks.** Voxel raycasting, swept collision with step-up, and physical debris particles.
+- **Gameplay building blocks.** Voxel raycasting, swept collision with step-up, physical debris particles (including glowing fire and rising smoke), and voxel models for props and held items.
 - **Tested.** World, chunk and meshing logic has no DOM or GPU dependency and runs under `bun test`.
 
 ## Quick start
@@ -113,9 +115,9 @@ packages/engine/src
 ├── generation/  WorldGenerator interface
 ├── meshing/     Greedy mesher (chunks) and model mesher
 ├── models/      VoxelModel and ModelInstance: props, pickups, held items
-├── physics/     Swept box collision, character movement
+├── physics/     Collision, character movement, support checks, falling bodies
 ├── particles/   Debris particle simulation
-├── render/      WebGL2 renderer, camera, shaders
+├── render/      WebGL2 renderer: lighting, shadows, sky, camera, shaders
 ├── input/       Keyboard, mouse and pointer lock
 └── math/        Seeded random
 ```
@@ -152,9 +154,12 @@ Dependencies point one way: **core → render → meshing → world**.
 - [ ] Materials with health and destruction
 - [x] Debris particles
 - [x] Voxel models for props and first-person items
-- [ ] Rigid-body voxel physics for falling chunks
-- [ ] Structural integrity: unsupported parts collapse
-- [ ] Textures, ambient occlusion and lighting
+- [x] Structural integrity: unsupported parts collapse
+- [x] Falling voxel bodies (vertical, voxel-exact landing)
+- [ ] Full rigid-body physics: rotation, toppling, bodies hitting bodies
+- [x] Sun shadows, ambient occlusion, sky and tone mapping
+- [ ] Ray-traced lighting (voxel ray marching for shadows, AO and bounce light)
+- [ ] Textures
 - [ ] Saving and loading worlds
 - [ ] Multiplayer
 

@@ -4,7 +4,7 @@ import { ensure } from './glUtils';
 const FLOAT_BYTES = Float32Array.BYTES_PER_ELEMENT;
 const STRIDE = VERTEX_FLOATS * FLOAT_BYTES;
 
-/** GPU buffers for one mesh in the standard vertex layout: position (3) + color (3). */
+/** GPU buffers for one mesh in the standard vertex layout: position (3) + color (3) + AO (1). */
 export class GpuMesh {
   private readonly gl: WebGL2RenderingContext;
   private readonly vao: WebGLVertexArrayObject;
@@ -24,6 +24,8 @@ export class GpuMesh {
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
     gl.enableVertexAttribArray(1); // a_color
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 3 * FLOAT_BYTES);
+    gl.enableVertexAttribArray(2); // a_occlusion
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, STRIDE, 6 * FLOAT_BYTES);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer); // remembered by the VAO
     gl.bindVertexArray(null);
 

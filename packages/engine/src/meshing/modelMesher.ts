@@ -1,11 +1,19 @@
 import type { VoxelModel } from '../models/VoxelModel';
-import { FACE_DIRECTIONS, faceCorners } from './faces';
-import type { MeshData } from './MeshData';
+import {
+  AO_CURVE,
+  aoLevel,
+  FACE_DIRECTIONS,
+  faceCorners,
+  packFaceAo,
+  pushQuadIndices,
+} from './faces';
+import { type MeshData, VERTEX_FLOATS } from './MeshData';
 
 /**
- * Meshes a voxel model: one quad per visible face, positions in meters relative to the pivot.
- * Models are small, so there's no greedy merging. That also lets every voxel get a slightly
- * different shade, which keeps solid colors from looking flat.
+ * Meshes a voxel model: one quad per visible face, positions in meters relative to the pivot,
+ * with ambient occlusion like the world. Models are small, so there's no greedy merging.
+ * That also lets every voxel get a slightly different shade, which keeps solid colors
+ * from looking flat.
  */
 export function meshVoxelModel(model: VoxelModel): MeshData {
   const vertices: number[] = [];
@@ -14,6 +22,8 @@ export function meshVoxelModel(model: VoxelModel): MeshData {
   const { voxelSize, pivot, palette } = model;
   const c = [0, 0, 0];
   const p = [0, 0, 0];
+  const q = [0, 0, 0];
+  const cornerAo = [0, 0, 0, 0];
 
   for (let z = 0; z < sz; z++) {
     for (let y = 0; y < sy; y++) {
@@ -21,35 +31,48 @@ export function meshVoxelModel(model: VoxelModel): MeshData {
         const index = model.get(x, y, z);
         if (index === 0) continue;
         const [r, g, b] = palette[index - 1];
-        const variation = 0.93 + voxelHash(x, y, z) * 0.14;
+        const variation = 0.94 + voxelHash(x, y, z) * 0.12;
         c[0] = x;
         c[1] = y;
         c[2] = z;
 
-        for (const { axis, sign, shade } of FACE_DIRECTIONS) {
+        for (const { axis, sign } of FACE_DIRECTIONS) {
           c[axis] += sign;
           const hidden = model.get(c[0], c[1], c[2]) !== 0;
-          c[axis] -= sign;
-          if (hidden) continue;
+          if (hidden) {
+            c[axis] -= sign;
+            continue;
+          }
 
           const u = (axis + 1) % 3;
           const v = (axis + 2) % 3;
-          const base = vertices.length / 6;
-          const light = shade * variation;
-          for (const [du, dv] of faceCorners(sign)) {
+          const ao = packFaceAo((du, dv) => {
+            q[axis] = c[axis];
+            q[u] = c[u] + du;
+            q[v] = c[v] + dv;
+            return model.get(q[0], q[1], q[2]) !== 0;
+          });
+          c[axis] -= sign;
+
+          const base = vertices.length / VERTEX_FLOATS;
+          const corners = faceCorners(sign);
+          for (let k = 0; k < 4; k++) {
+            const [du, dv] = corners[k];
             p[axis] = c[axis] + (sign > 0 ? 1 : 0);
             p[u] = c[u] + du;
             p[v] = c[v] + dv;
+            cornerAo[k] = aoLevel(ao, du, dv);
             vertices.push(
               (p[0] - pivot[0]) * voxelSize,
               (p[1] - pivot[1]) * voxelSize,
               (p[2] - pivot[2]) * voxelSize,
-              r * light,
-              g * light,
-              b * light,
+              r * variation,
+              g * variation,
+              b * variation,
+              AO_CURVE[cornerAo[k]],
             );
           }
-          indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          pushQuadIndices(indices, base, cornerAo);
         }
       }
     }
