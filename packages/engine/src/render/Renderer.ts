@@ -1,5 +1,8 @@
+import type { ParticleSystem } from '../particles/ParticleSystem';
 import type { World } from '../world/World';
 import type { Camera } from './Camera';
+import type { Fog } from './Fog';
+import { ParticleRenderer } from './ParticleRenderer';
 import { WorldRenderer } from './WorldRenderer';
 
 export type Color = readonly [r: number, g: number, b: number];
@@ -11,10 +14,19 @@ export interface RendererOptions {
 
 export class Renderer {
   readonly gl: WebGL2RenderingContext;
+  readonly fog: Fog = { color: new Float32Array(3), start: 100, end: 200 };
   readonly worldRenderer: WorldRenderer;
-  private readonly canvas: HTMLCanvasElement;
+  readonly particleRenderer: ParticleRenderer;
 
-  constructor(canvas: HTMLCanvasElement, world: World, options: RendererOptions = {}) {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly particles: ParticleSystem;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    world: World,
+    particles: ParticleSystem,
+    options: RendererOptions = {},
+  ) {
     const gl = canvas.getContext('webgl2', {
       antialias: true,
       powerPreference: 'high-performance',
@@ -23,16 +35,18 @@ export class Renderer {
 
     this.gl = gl;
     this.canvas = canvas;
+    this.particles = particles;
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
 
-    this.worldRenderer = new WorldRenderer(gl, world);
+    this.worldRenderer = new WorldRenderer(gl, world, this.fog);
+    this.particleRenderer = new ParticleRenderer(gl, particles.capacity);
     this.setSkyColor(options.skyColor ?? [0.53, 0.75, 0.95]);
   }
 
   setSkyColor([r, g, b]: Color): void {
     this.gl.clearColor(r, g, b, 1);
-    this.worldRenderer.fogColor.set([r, g, b]); // fog fades into the sky
+    this.fog.color.set([r, g, b]); // fog fades into the sky
   }
 
   render(camera: Camera): void {
@@ -40,10 +54,12 @@ export class Renderer {
     camera.updateMatrices();
     this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
     this.worldRenderer.draw(camera);
+    this.particleRenderer.draw(camera, this.particles, this.fog);
   }
 
   dispose(): void {
     this.worldRenderer.dispose();
+    this.particleRenderer.dispose();
   }
 
   private resizeToDisplay(camera: Camera): void {

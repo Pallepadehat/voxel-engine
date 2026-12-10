@@ -2,20 +2,22 @@
 
 This folder is for **your own games** built on the engine. Everything in it except this README is git-ignored, so your games stay private and out of the open-source repo.
 
-Each game is a Bun workspace package, so it can import `@voxel/engine` straight from source with hot reload, just like `examples/sandbox`.
+Games are standalone projects, not workspace packages, so nothing about them leaks into the repo's lockfile. They still import `@voxel/engine` straight from `packages/engine/src` (with hot reload) through the `paths` setting in `tsconfig.base.json`.
 
 ## Create a game
 
 ```bash
 cp -r examples/sandbox games/my-game
+cd games/my-game
 ```
 
-Then in `games/my-game/package.json`, set `"name": "my-game"`, and run:
+In `package.json`, set `"name": "my-game"` and remove the `@voxel/engine` dependency (it resolves through `paths`). Then:
 
 ```bash
-bun install
-bun run --filter my-game dev
+bun run dev
 ```
+
+If the game needs its own npm packages, run `bun add <package>` inside its folder. It gets its own `node_modules` and lockfile.
 
 ## Version control for your game
 

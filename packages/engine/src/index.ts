@@ -9,7 +9,18 @@ export { Input } from './input/Input';
 export { mulberry32 } from './math/random';
 export { meshChunk } from './meshing/greedyMesher';
 export type { MeshData } from './meshing/MeshData';
+export { type ParticleSpawn, ParticleSystem } from './particles/ParticleSystem';
+export {
+  type Box,
+  type CharacterMoveOptions,
+  isSolidVoxel,
+  type MoveResult,
+  moveBox,
+  moveCharacter,
+  sweepAxis,
+} from './physics/collision';
 export { Camera } from './render/Camera';
+export type { Fog } from './render/Fog';
 export { type Color, Renderer, type RendererOptions } from './render/Renderer';
 export {
   AIR,
@@ -22,4 +33,5 @@ export {
 export { Chunk } from './world/Chunk';
 export { ChunkStreamer, type ChunkStreamerOptions } from './world/ChunkStreamer';
 export { CHUNK_SIZE, toChunkCoord, toLocalCoord } from './world/coords';
+export { type RaycastHit, raycast, type Vec3 } from './world/raycast';
 export { World, type WorldEvents, type WorldOptions } from './world/World';

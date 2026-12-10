@@ -25,6 +25,7 @@ Built for small voxels and big destruction.
 - **Infinite streaming.** Chunks load and unload around the camera, nearest first, within a per-frame time budget.
 - **Raw WebGL2.** No three.js, no magic. One draw call per chunk and readable shaders.
 - **Built to be extended.** Games plug in through three small interfaces and never touch engine internals.
+- **Gameplay building blocks.** Voxel raycasting, swept collision with step-up, and physical debris particles.
 - **Tested.** World, chunk and meshing logic has no DOM or GPU dependency and runs under `bun test`.
 
 ## Quick start
@@ -111,6 +112,8 @@ packages/engine/src
 ├── world/       BlockRegistry, Chunk, World, ChunkStreamer, coordinates
 ├── generation/  WorldGenerator interface
 ├── meshing/     Greedy mesher: chunk → triangles
+├── physics/     Swept box collision, character movement
+├── particles/   Debris particle simulation
 ├── render/      WebGL2 renderer, camera, shaders
 ├── input/       Keyboard, mouse and pointer lock
 └── math/        Seeded random
@@ -142,11 +145,12 @@ Dependencies point one way: **core → render → meshing → world**.
 - [x] Chunked world with streaming
 - [x] Greedy meshing, uniform-chunk compression
 - [x] Configurable voxel size (meters as the unit)
-- [ ] Voxel raycasting and block editing
+- [x] Voxel raycasting and block editing
 - [ ] Web workers for generation and meshing
-- [ ] First-person player with collision
+- [x] Collision with step-up for characters
 - [ ] Materials with health and destruction
-- [ ] Debris particles and physics
+- [x] Debris particles
+- [ ] Rigid-body voxel physics for falling chunks
 - [ ] Structural integrity: unsupported parts collapse
 - [ ] Textures, ambient occlusion and lighting
 - [ ] Saving and loading worlds

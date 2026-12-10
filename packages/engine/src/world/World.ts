@@ -66,6 +66,10 @@ export class World {
     return this.chunkMap.get(chunkKey(cx, cy, cz));
   }
 
+  getChunkByKey(key: ChunkKey): Chunk | undefined {
+    return this.chunkMap.get(key);
+  }
+
   hasChunk(cx: number, cy: number, cz: number): boolean {
     return this.chunkMap.has(chunkKey(cx, cy, cz));
   }

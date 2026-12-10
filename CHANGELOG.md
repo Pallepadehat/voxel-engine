@@ -15,3 +15,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - WebGL2 renderer with distance fog and per-voxel color variation.
 - `Engine` with a fixed-timestep game loop, input handling and a `System` plugin interface.
 - Sandbox example: streamed noise terrain with a fly camera.
+- `raycast`: voxel traversal (Amanatides & Woo) returning the hit voxel, face normal and distance.
+- `moveBox` / `moveCharacter`: swept AABB collision that never tunnels through thin walls, with automatic step-up for characters.
+- `ParticleSystem`: physical debris cubes that bounce off voxels, drawn in one instanced draw call.
+- Mouse buttons in `Input` (`isMouseDown`, `wasMousePressed`).
+- Chunks touched by block edits are remeshed immediately, ahead of streaming work.
+- `System.frame` receives the interpolation `alpha` for smooth movement at any refresh rate.
+
+### Changed
+
+- `Renderer` takes the `ParticleSystem`; fog settings moved to `renderer.fog` and are shared by all renderers.

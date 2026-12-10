@@ -66,6 +66,11 @@ export class BlockRegistry {
     return block;
   }
 
+  /** Does this block stop movement and rays? */
+  isSolid(id: BlockId): boolean {
+    return this.byId[id]?.solid ?? false;
+  }
+
   /** Hot path for meshing: does this block hide the faces behind it? */
   isOpaque(id: BlockId): boolean {
     const block = this.byId[id];

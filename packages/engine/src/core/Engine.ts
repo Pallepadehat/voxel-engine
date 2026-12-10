@@ -1,5 +1,6 @@
 import type { WorldGenerator } from '../generation/WorldGenerator';
 import { Input } from '../input/Input';
+import { ParticleSystem } from '../particles/ParticleSystem';
 import { Camera } from '../render/Camera';
 import { Renderer, type RendererOptions } from '../render/Renderer';
 import type { BlockRegistry } from '../world/BlockRegistry';
@@ -19,6 +20,8 @@ export interface EngineOptions extends RendererOptions {
   viewDistance?: number;
   /** How far chunks are loaded above and below the camera, in meters. Default: 32 */
   verticalViewDistance?: number;
+  /** Max particles alive at once. Default: 4000 */
+  maxParticles?: number;
 }
 
 /**
@@ -31,6 +34,7 @@ export class Engine {
   readonly world: World;
   readonly camera = new Camera();
   readonly input: Input;
+  readonly particles: ParticleSystem;
   readonly renderer: Renderer;
 
   private readonly streamer: ChunkStreamer;
@@ -47,21 +51,22 @@ export class Engine {
     this.blocks = options.blocks;
     this.world = new World(options.blocks, { voxelSize });
     this.input = new Input(options.canvas);
-    this.renderer = new Renderer(options.canvas, this.world, options);
+    this.particles = new ParticleSystem(options.maxParticles ?? 4000);
+    this.renderer = new Renderer(options.canvas, this.world, this.particles, options);
     this.streamer = new ChunkStreamer(this.world, options.generator, {
       radius: Math.ceil(viewDistance / chunkMeters),
       verticalRadius: Math.ceil(verticalViewDistance / chunkMeters),
     });
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
-      render: (dt) => this.render(dt),
+      render: (dt, alpha) => this.render(dt, alpha),
     });
 
     // Small voxels need a close near plane so you can walk right up to a wall.
     this.camera.near = Math.min(0.1, voxelSize / 2);
     this.camera.far = viewDistance * 1.25;
-    this.renderer.worldRenderer.fogStart = viewDistance * 0.6;
-    this.renderer.worldRenderer.fogEnd = viewDistance;
+    this.renderer.fog.start = viewDistance * 0.6;
+    this.renderer.fog.end = viewDistance;
   }
 
   use(system: System): this {
@@ -88,11 +93,12 @@ export class Engine {
   private update(dt: number): void {
     for (const system of this.systems) system.update?.(dt, this);
     this.streamer.update(this.camera.position);
+    this.particles.update(dt, this.world);
     this.input.endUpdate();
   }
 
-  private render(dt: number): void {
-    for (const system of this.systems) system.frame?.(dt, this);
+  private render(dt: number, alpha: number): void {
+    for (const system of this.systems) system.frame?.(dt, this, alpha);
     this.renderer.render(this.camera);
     this.input.endFrame();
   }

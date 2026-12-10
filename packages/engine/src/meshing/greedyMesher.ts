@@ -2,44 +2,10 @@ import { AIR, type BlockId } from '../world/BlockRegistry';
 import type { Chunk } from '../world/Chunk';
 import { CHUNK_SIZE } from '../world/coords';
 import type { World } from '../world/World';
+import { FACE_DIRECTIONS, faceCorners } from './faces';
 import { type MeshData, VERTEX_FLOATS } from './MeshData';
 
 const S = CHUNK_SIZE;
-
-interface FaceDirection {
-  /** Axis the face points along: 0 = x, 1 = y, 2 = z. */
-  readonly axis: 0 | 1 | 2;
-  readonly sign: 1 | -1;
-  /** Fake directional light, so faces are readable before real lighting exists. */
-  readonly shade: number;
-}
-
-const DIRECTIONS: readonly FaceDirection[] = [
-  { axis: 0, sign: 1, shade: 0.8 },
-  { axis: 0, sign: -1, shade: 0.8 },
-  { axis: 1, sign: 1, shade: 1.0 },
-  { axis: 1, sign: -1, shade: 0.5 },
-  { axis: 2, sign: 1, shade: 0.9 },
-  { axis: 2, sign: -1, shade: 0.9 },
-];
-
-/**
- * Quad corners in (u, v) units, where u = axis+1 and v = axis+2 (mod 3).
- * (u, v, axis) is a right-handed basis, so this order is counter-clockwise seen from
- * the +axis side. Negative faces use the reverse order. Both keep back-face culling correct.
- */
-const CORNERS_POSITIVE = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-] as const;
-const CORNERS_NEGATIVE = [
-  [0, 0],
-  [0, 1],
-  [1, 1],
-  [1, 0],
-] as const;
 
 /** Scratch buffer: the block whose face is visible at each (u, v) cell of the current slice. */
 const mask = new Uint16Array(S * S);
@@ -73,13 +39,13 @@ export function meshChunk(chunk: Chunk, world: World): MeshData {
   const onlyOuterLayer = uniform !== undefined && blocks.isOpaque(uniform);
   const p = [0, 0, 0];
 
-  for (const { axis, sign, shade } of DIRECTIONS) {
+  for (const { axis, sign, shade } of FACE_DIRECTIONS) {
     const u = (axis + 1) % 3;
     const v = (axis + 2) % 3;
     const outer = sign > 0 ? S - 1 : 0;
     const first = onlyOuterLayer ? outer : 0;
     const last = onlyOuterLayer ? outer : S - 1;
-    const corners = sign > 0 ? CORNERS_POSITIVE : CORNERS_NEGATIVE;
+    const corners = faceCorners(sign);
 
     for (let slice = first; slice <= last; slice++) {
       // 1. Find every visible face in this slice.

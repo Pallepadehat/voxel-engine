@@ -7,6 +7,8 @@ export class Input {
   private readonly element: HTMLElement;
   private readonly held = new Set<string>();
   private readonly pressed = new Set<string>();
+  private readonly buttonsHeld = new Set<number>();
+  private readonly buttonsPressed = new Set<number>();
   private readonly abort = new AbortController();
 
   constructor(element: HTMLElement) {
@@ -22,7 +24,14 @@ export class Input {
       { signal },
     );
     window.addEventListener('keyup', (e) => this.held.delete(e.code), { signal });
-    window.addEventListener('blur', () => this.held.clear(), { signal });
+    window.addEventListener(
+      'blur',
+      () => {
+        this.held.clear();
+        this.buttonsHeld.clear();
+      },
+      { signal },
+    );
     document.addEventListener(
       'mousemove',
       (e) => {
@@ -32,6 +41,18 @@ export class Input {
       },
       { signal },
     );
+    // While the pointer is locked, mouse events target the document, not the element.
+    document.addEventListener(
+      'mousedown',
+      (e) => {
+        if (!this.pointerLocked && e.target !== element) return;
+        this.buttonsHeld.add(e.button);
+        this.buttonsPressed.add(e.button);
+      },
+      { signal },
+    );
+    window.addEventListener('mouseup', (e) => this.buttonsHeld.delete(e.button), { signal });
+    element.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
   }
 
   /** Key is currently held. Uses `KeyboardEvent.code`, e.g. "KeyW", "Space". */
@@ -42,6 +63,16 @@ export class Input {
   /** Key went down since the last fixed update. */
   wasPressed(code: string): boolean {
     return this.pressed.has(code);
+  }
+
+  /** Mouse button is held. 0 = left, 1 = middle, 2 = right. */
+  isMouseDown(button = 0): boolean {
+    return this.buttonsHeld.has(button);
+  }
+
+  /** Mouse button went down since the last fixed update. */
+  wasMousePressed(button = 0): boolean {
+    return this.buttonsPressed.has(button);
   }
 
   get pointerLocked(): boolean {
@@ -56,6 +87,7 @@ export class Input {
   /** @internal Called by the engine after each fixed update. */
   endUpdate(): void {
     this.pressed.clear();
+    this.buttonsPressed.clear();
   }
 
   /** @internal Called by the engine after each rendered frame. */
