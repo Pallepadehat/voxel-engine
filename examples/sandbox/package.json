@@ -1,0 +1,14 @@
+{
+  "name": "sandbox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun ./index.html",
+    "build": "bun build ./index.html --outdir dist --minify",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@voxel/engine": "workspace:*",
+    "simplex-noise": "^4.0.3"
+  }
+}
